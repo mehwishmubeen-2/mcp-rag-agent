@@ -1,0 +1,32 @@
+# ── LLM & Agent ───────────────────────────────────
+langchain
+langchain-core
+langchain-classic
+langchain-community
+langchain-groq
+langchain-huggingface
+langchain-chroma
+langgraph
+
+# ── Vector DB & Embeddings ─────────────────────────
+chromadb
+sentence-transformers
+
+# ── PDF Processing ─────────────────────────────────
+pypdf
+
+# ── MCP Tool Servers ───────────────────────────────
+PyGithub
+ddgs
+requests
+beautifulsoup4
+
+# ── Backend ────────────────────────────────────────
+fastapi
+uvicorn[standard]
+python-multipart
+aiofiles
+pydantic
+
+# ── Utilities ──────────────────────────────────────
+python-dotenv

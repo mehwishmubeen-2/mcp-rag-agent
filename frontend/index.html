@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MCP RAG Agent</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f0f2f5;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    .header {
+      background: #1a1a2e;
+      color: white;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+    .header-left { display: flex; align-items: center; gap: 12px; }
+    .header h1  { font-size: 18px; font-weight: 600; }
+    .status-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #ff4444;
+      transition: background .3s;
+    }
+    .status-dot.online { background: #44ff88; }
+    .header-right { display: flex; gap: 10px; align-items: center; }
+
+    /* ── Session info ── */
+    .session-badge {
+      background: rgba(255,255,255,0.15);
+      color: white;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 12px;
+    }
+
+    /* ── Buttons ── */
+    .btn {
+      padding: 7px 14px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      transition: opacity .2s, transform .1s;
+    }
+    .btn:hover   { opacity: 0.85; }
+    .btn:active  { transform: scale(0.97); }
+    .btn-primary { background: #4f46e5; color: white; }
+    .btn-danger  { background: #ef4444; color: white; }
+    .btn-success { background: #22c55e; color: white; }
+    .btn-outline {
+      background: transparent;
+      border: 1px solid rgba(255,255,255,0.4);
+      color: white;
+    }
+
+    /* ── Main layout ── */
+    .main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: 260px;
+      background: white;
+      border-right: 1px solid #e5e7eb;
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      gap: 16px;
+      overflow-y: auto;
+    }
+    .sidebar h3 {
+      font-size: 13px;
+      font-weight: 600;
+      color: #6b7280;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+    }
+
+    /* ── PDF Upload ── */
+    .upload-area {
+      border: 2px dashed #d1d5db;
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+    }
+    .upload-area:hover {
+      border-color: #4f46e5;
+      background: #f5f3ff;
+    }
+    .upload-area p    { font-size: 13px; color: #6b7280; margin-top: 6px; }
+    .upload-icon      { font-size: 28px; }
+    #pdf-input        { display: none; }
+    .upload-status    {
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      display: none;
+    }
+    .upload-status.success {
+      background: #dcfce7; color: #166534; display: block;
+    }
+    .upload-status.error {
+      background: #fee2e2; color: #991b1b; display: block;
+    }
+
+    /* ── PDF list ── */
+    .pdf-list { display: flex; flex-direction: column; gap: 6px; }
+    .pdf-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: #f9fafb;
+      border-radius: 8px;
+      font-size: 13px;
+      color: #374151;
+    }
+    .pdf-icon { font-size: 16px; }
+
+    /* ── Tools indicator ── */
+    .tools-list { display: flex; flex-direction: column; gap: 6px; }
+    .tool-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      background: #f9fafb;
+      color: #374151;
+    }
+    .tool-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #44ff88;
+      flex-shrink: 0;
+    }
+
+    /* ── Chat area ── */
+    .chat-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* ── Welcome message ── */
+    .welcome {
+      text-align: center;
+      padding: 48px 24px;
+      color: #6b7280;
+    }
+    .welcome h2 { font-size: 22px; color: #1f2937; margin-bottom: 8px; }
+    .welcome p  { font-size: 14px; line-height: 1.6; }
+    .welcome-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-top: 20px;
+    }
+    .chip {
+      padding: 8px 14px;
+      background: white;
+      border: 1px solid #e5e7eb;
+      border-radius: 20px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all .2s;
+      color: #374151;
+    }
+    .chip:hover { background: #f5f3ff; border-color: #4f46e5; color: #4f46e5; }
+
+    /* ── Message bubbles ── */
+    .message {
+      display: flex;
+      gap: 10px;
+      max-width: 80%;
+      animation: fadeIn .2s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .message.user  { align-self: flex-end; flex-direction: row-reverse; }
+    .message.agent { align-self: flex-start; }
+
+    .avatar {
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+    .message.user  .avatar { background: #4f46e5; }
+    .message.agent .avatar { background: #1a1a2e; }
+
+    .bubble {
+      padding: 12px 16px;
+      border-radius: 14px;
+      font-size: 14px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .message.user  .bubble {
+      background: #4f46e5;
+      color: white;
+      border-bottom-right-radius: 4px;
+    }
+    .message.agent .bubble {
+      background: white;
+      color: #1f2937;
+      border: 1px solid #e5e7eb;
+      border-bottom-left-radius: 4px;
+    }
+
+    /* ── Meta info under agent message ── */
+    .meta {
+      font-size: 11px;
+      color: #9ca3af;
+      margin-top: 4px;
+      margin-left: 44px;
+      display: flex;
+      gap: 10px;
+    }
+    .meta span {
+      background: #f3f4f6;
+      padding: 2px 8px;
+      border-radius: 10px;
+    }
+    .meta .tool-tag { background: #ede9fe; color: #7c3aed; }
+    .meta .conf-tag { background: #dcfce7; color: #166534; }
+
+    /* ── Typing indicator ── */
+    .typing {
+      display: flex;
+      gap: 10px;
+      align-self: flex-start;
+      display: none;
+    }
+    .typing .bubble {
+      background: white;
+      border: 1px solid #e5e7eb;
+      padding: 12px 16px;
+    }
+    .dots { display: flex; gap: 4px; align-items: center; }
+    .dot  {
+      width: 7px; height: 7px;
+      background: #9ca3af;
+      border-radius: 50%;
+      animation: bounce 1.2s infinite;
+    }
+    .dot:nth-child(2) { animation-delay: .2s; }
+    .dot:nth-child(3) { animation-delay: .4s; }
+    @keyframes bounce {
+      0%, 80%, 100% { transform: translateY(0); }
+      40%            { transform: translateY(-6px); }
+    }
+
+    /* ── Approval card ── */
+    .approval-card {
+      align-self: flex-start;
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      border-radius: 14px;
+      padding: 16px;
+      max-width: 400px;
+      animation: fadeIn .2s ease;
+    }
+    .approval-card h4 {
+      font-size: 14px;
+      color: #c2410c;
+      margin-bottom: 8px;
+    }
+    .approval-card p {
+      font-size: 13px;
+      color: #7c2d12;
+      margin-bottom: 12px;
+      white-space: pre-wrap;
+      line-height: 1.5;
+    }
+    .approval-btns { display: flex; gap: 8px; }
+
+    /* ── Input area ── */
+    .input-area {
+      padding: 16px 24px;
+      background: white;
+      border-top: 1px solid #e5e7eb;
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+    .input-area textarea {
+      flex: 1;
+      padding: 12px 14px;
+      border: 1px solid #d1d5db;
+      border-radius: 12px;
+      font-size: 14px;
+      font-family: inherit;
+      resize: none;
+      outline: none;
+      max-height: 120px;
+      line-height: 1.5;
+      transition: border-color .2s;
+    }
+    .input-area textarea:focus { border-color: #4f46e5; }
+    .send-btn {
+      width: 42px; height: 42px;
+      border-radius: 50%;
+      background: #4f46e5;
+      border: none;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: opacity .2s, transform .1s;
+      flex-shrink: 0;
+    }
+    .send-btn:hover  { opacity: 0.85; }
+    .send-btn:active { transform: scale(0.95); }
+    .send-btn svg    { width: 18px; height: 18px; fill: white; }
+    .send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+
+<!-- ── Header ── -->
+<div class="header">
+  <div class="header-left">
+    <div class="status-dot" id="status-dot"></div>
+    <h1> MCP RAG Agent</h1>
+  </div>
+  <div class="header-right">
+    <span class="session-badge" id="session-badge">No session</span>
+    <button class="btn btn-outline" onclick="newSession()">New Session</button>
+    <button class="btn btn-outline" onclick="clearMemory()">Clear Memory</button>
+  </div>
+</div>
+
+<!-- ── Main ── -->
+<div class="main">
+
+  <!-- ── Sidebar ── -->
+  <div class="sidebar">
+
+    <!-- Upload PDF -->
+    <div>
+      <h3>Upload PDF</h3>
+      <div style="margin-top: 10px;">
+        <div class="upload-area" onclick="document.getElementById('pdf-input').click()">
+          <div class="upload-icon">📄</div>
+          <p>Click to upload a PDF</p>
+        </div>
+        <input type="file" id="pdf-input" accept=".pdf" onchange="uploadPDF(this)"/>
+        <div class="upload-status" id="upload-status"></div>
+      </div>
+    </div>
+
+    <!-- PDF list -->
+    <div>
+      <h3>Loaded PDFs</h3>
+      <div class="pdf-list" id="pdf-list" style="margin-top: 10px;">
+        <div style="font-size:13px; color:#9ca3af;">Loading...</div>
+      </div>
+    </div>
+
+    <!-- Tools -->
+    <div>
+      <h3>Available Tools</h3>
+      <div class="tools-list" style="margin-top: 10px;">
+        <div class="tool-item"><div class="tool-dot"></div>RAG — PDF search</div>
+        <div class="tool-item"><div class="tool-dot"></div>Filesystem — local files</div>
+        <div class="tool-item"><div class="tool-dot"></div>GitHub — repo search</div>
+        <div class="tool-item"><div class="tool-dot"></div>Browser — web search</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── Chat area ── -->
+  <div class="chat-area">
+    <div class="messages" id="messages">
+
+      <!-- Welcome screen -->
+      <div class="welcome" id="welcome">
+        <h2>Hello! I'm your AI Agent </h2>
+        <p>I can answer questions from your PDFs, search GitHub,<br/>
+           browse the web, and read your local files.</p>
+        <div class="welcome-chips">
+          <div class="chip" onclick="sendChip(this)">What are Mehwish's skills?</div>
+          <div class="chip" onclick="sendChip(this)">Find Python ML projects on GitHub</div>
+          <div class="chip" onclick="sendChip(this)">What are latest React 19 features?</div>
+          <div class="chip" onclick="sendChip(this)">Show project structure</div>
+          <div class="chip" onclick="sendChip(this)">Summarize the CV</div>
+        </div>
+      </div>
+
+      <!-- Typing indicator -->
+      <div class="typing" id="typing">
+        <div class="avatar">🤖</div>
+        <div class="bubble">
+          <div class="dots">
+            <div class="dot"></div>
+            <div class="dot"></div>
+            <div class="dot"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Input -->
+    <div class="input-area">
+      <textarea
+        id="input"
+        placeholder="Ask me anything..."
+        rows="1"
+        onkeydown="handleKey(event)"
+        oninput="autoResize(this)"
+      ></textarea>
+      <button class="send-btn" id="send-btn" onclick="sendMessage()">
+        <svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ── Config ───────────────────────────────────────────
+  const API = "http://localhost:8000";   // ← change if your port is different
+  let sessionId = null;
+
+  // ── Init ─────────────────────────────────────────────
+  window.onload = async () => {
+    await checkHealth();
+    await newSession();
+    await loadPDFs();
+  };
+
+  // ── Health check ──────────────────────────────────────
+  async function checkHealth() {
+    try {
+      const res  = await fetch(`${API}/health`);
+      const data = await res.json();
+      if (data.status === "running") {
+        document.getElementById("status-dot").classList.add("online");
+      }
+    } catch {
+      console.log("Server not reachable");
+    }
+  }
+
+  // ── Session ───────────────────────────────────────────
+  async function newSession() {
+    try {
+      const res  = await fetch(`${API}/session/new`, { method: "POST" });
+      const data = await res.json();
+      sessionId  = data.session_id;
+      document.getElementById("session-badge").textContent = `Session: ${sessionId}`;
+    } catch {
+      sessionId = Math.random().toString(36).slice(2, 10);
+      document.getElementById("session-badge").textContent = `Session: ${sessionId}`;
+    }
+  }
+
+  async function clearMemory() {
+    if (!sessionId) return;
+    await fetch(`${API}/session/clear?session_id=${sessionId}`, { method: "POST" });
+    addSystemMessage("Memory cleared for this session.");
+  }
+
+  // ── Send message ──────────────────────────────────────
+  async function sendMessage() {
+    const input = document.getElementById("input");
+    const text  = input.value.trim();
+    if (!text || !sessionId) return;
+
+    // hide welcome
+    const welcome = document.getElementById("welcome");
+    if (welcome) welcome.remove();
+
+    // show user message
+    addMessage("user", text);
+    input.value = "";
+    autoResize(input);
+
+    // show typing
+    showTyping(true);
+    disableSend(true);
+
+    try {
+      const res  = await fetch(`${API}/chat`, {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({ question: text, session_id: sessionId })
+      });
+      const data = await res.json();
+
+      showTyping(false);
+      disableSend(false);
+
+      // ✅ Check if agent needs human approval
+      if (data.needs_approval) {
+        showApprovalCard(data.approval_message);
+      } else {
+        addAgentMessage(data.answer, data.tool_used, data.confidence);
+      }
+
+    } catch (err) {
+      showTyping(false);
+      disableSend(false);
+      addSystemMessage("Error connecting to agent. Is the server running?");
+    }
+  }
+
+  // ── Approval card ─────────────────────────────────────
+  function showApprovalCard(message) {
+    const messages = document.getElementById("messages");
+
+    const card = document.createElement("div");
+    card.className  = "approval-card";
+    card.id         = "approval-card";
+    card.innerHTML  = `
+      <h4> Action requires your approval</h4>
+      <p>${message}</p>
+      <div class="approval-btns">
+        <button class="btn btn-success" onclick="sendApproval(true)">
+          Yes, proceed
+        </button>
+        <button class="btn btn-danger" onclick="sendApproval(false)">
+           No, cancel
+        </button>
+      </div>
+    `;
+    messages.appendChild(card);
+    scrollToBottom();
+  }
+
+  async function sendApproval(approved) {
+    // remove approval card
+    const card = document.getElementById("approval-card");
+    if (card) card.remove();
+
+    addMessage("user", approved ? " Yes, approved" : " No, cancelled");
+    showTyping(true);
+    disableSend(true);
+
+    try {
+      const res  = await fetch(`${API}/approve`, {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({ session_id: sessionId, approved })
+      });
+      const data = await res.json();
+
+      showTyping(false);
+      disableSend(false);
+      addAgentMessage(data.answer, data.tool_used, data.confidence);
+
+    } catch (err) {
+      showTyping(false);
+      disableSend(false);
+      addSystemMessage("Error processing approval.");
+    }
+  }
+
+  // ── PDF upload ────────────────────────────────────────
+  async function uploadPDF(input) {
+    const file   = input.files[0];
+    const status = document.getElementById("upload-status");
+    if (!file) return;
+
+    status.className   = "upload-status";
+    status.textContent = "Uploading...";
+    status.style.display = "block";
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+      const res  = await fetch(`${API}/upload-pdf`, {
+        method: "POST",
+        body:   formData
+      });
+      const data = await res.json();
+
+      status.className   = "upload-status success";
+      status.textContent = ` ${data.message} (${data.chunks} chunks)`;
+
+      await loadPDFs();
+      addSystemMessage(`PDF uploaded: ${file.name}`);
+
+    } catch {
+      status.className   = "upload-status error";
+      status.textContent = " Upload failed. Try again.";
+    }
+  }
+
+  async function loadPDFs() {
+    try {
+      const res   = await fetch(`${API}/pdfs`);
+      const data  = await res.json();
+      const list  = document.getElementById("pdf-list");
+
+      if (data.pdfs.length === 0) {
+        list.innerHTML = `<div style="font-size:13px;color:#9ca3af;">No PDFs uploaded yet</div>`;
+        return;
+      }
+      list.innerHTML = data.pdfs.map(pdf =>
+        `<div class="pdf-item">
+           <span class="pdf-icon">📄</span>
+           <span>${pdf}</span>
+         </div>`
+      ).join("");
+    } catch {
+      document.getElementById("pdf-list").innerHTML =
+        `<div style="font-size:13px;color:#9ca3af;">Could not load PDFs</div>`;
+    }
+  }
+
+  // ── UI helpers ────────────────────────────────────────
+  function addMessage(role, text) {
+    const messages = document.getElementById("messages");
+    const div      = document.createElement("div");
+    div.className  = `message ${role}`;
+    div.innerHTML  = `
+      <div class="avatar">${role === "user" ? "👤" : "🤖"}</div>
+      <div class="bubble">${escapeHtml(text)}</div>
+    `;
+    messages.insertBefore(div, document.getElementById("typing"));
+    scrollToBottom();
+  }
+
+  function addAgentMessage(text, tool, confidence) {
+    const messages = document.getElementById("messages");
+
+    const div     = document.createElement("div");
+    div.className = "message agent";
+    div.innerHTML = `
+      <div class="avatar"></div>
+      <div class="bubble">${escapeHtml(text)}</div>
+    `;
+    messages.insertBefore(div, document.getElementById("typing"));
+
+    // add meta tags below message
+    if (tool || confidence) {
+      const meta     = document.createElement("div");
+      meta.className = "meta";
+      meta.innerHTML = `
+        ${tool       ? `<span class="tool-tag">🔧 ${tool}</span>` : ""}
+        ${confidence ? `<span class="conf-tag"> ${confidence}% confidence</span>` : ""}
+      `;
+      messages.insertBefore(meta, document.getElementById("typing"));
+    }
+
+    scrollToBottom();
+  }
+
+  function addSystemMessage(text) {
+    const messages = document.getElementById("messages");
+    const div      = document.createElement("div");
+    div.style.cssText = "text-align:center;font-size:12px;color:#9ca3af;padding:4px 0;";
+    div.textContent   = text;
+    messages.insertBefore(div, document.getElementById("typing"));
+    scrollToBottom();
+  }
+
+  function showTyping(show) {
+    document.getElementById("typing").style.display = show ? "flex" : "none";
+    if (show) scrollToBottom();
+  }
+
+  function disableSend(disabled) {
+    document.getElementById("send-btn").disabled = disabled;
+  }
+
+  function scrollToBottom() {
+    const m = document.getElementById("messages");
+    m.scrollTop = m.scrollHeight;
+  }
+
+  function escapeHtml(text) {
+    return (text || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/\n/g, "<br/>");
+  }
+
+  function handleKey(e) {
+    // send on Enter, new line on Shift+Enter
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  }
+
+  function autoResize(el) {
+    el.style.height = "auto";
+    el.style.height = Math.min(el.scrollHeight, 120) + "px";
+  }
+
+  function sendChip(chip) {
+    document.getElementById("input").value = chip.textContent;
+    sendMessage();
+  }
+</script>
+</body>
+</html>

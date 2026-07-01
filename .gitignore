@@ -1,0 +1,47 @@
+# ── Environment & secrets ──────────────────────────
+.env
+*.env
+
+# ── Virtual environment ─────────────────────────────
+venv/
+env/
+ENV/
+
+# ── Python cache ─────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# ── Vector database (regenerated automatically) ──────
+vector_db/
+
+# ── Uploaded PDFs (user data, not project code) ──────
+data/pdfs/*.pdf
+!data/pdfs/.gitkeep
+
+# ── IDE / editor files ───────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ── OS-specific files ─────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── Logs ──────────────────────────────────────────────
+*.log
+
+# ── Build / distribution ─────────────────────────────
+build/
+dist/
+*.egg-info/
+
+# ── Jupyter notebooks (if any) ────────────────────────
+.ipynb_checkpoints/
+
+# ── pip cache ──────────────────────────────────────────
+pip-log.txt
+pip-delete-this-directory.txt
